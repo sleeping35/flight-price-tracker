@@ -62,6 +62,17 @@ function includesWeekend(dep, ret) {
   return false;
 }
 
+function holidayNames(dep, ret, brk) {
+  // 行程期間有名稱的放假日（國定假日），不含補假、調整放假這類說明；已整段涵蓋的連假用連假名稱就好，不重複列
+  const names = [];
+  for (let d = dep; d <= ret; d = addDays(d, 1)) {
+    if (brk && brk.start <= d && d <= brk.end) continue;
+    const h = state.holidays[d];
+    if (h && h.off && h.note && !/補假|補行|調整放假/.test(h.note) && !names.includes(h.note)) names.push(h.note);
+  }
+  return names;
+}
+
 const coveredBreak = (dep, ret) => state.longBreaks.find((b) => dep <= b.start && b.end <= ret) || null;
 
 function leaveDays(dep, ret, half) {
@@ -219,6 +230,8 @@ function compute(f) {
       if (f.maxleave !== null && leave > f.maxleave) continue;
       const tags = [];
       if (brk) tags.push(brk.name);
+      // 行程中的國定假日（例如落在平日的單日端午節）也標出來，不只整段連假
+      for (const name of holidayNames(dep, ret, brk)) if (!tags.includes(name)) tags.push(name);
       if (!hasYear(dep) || !hasYear(ret)) tags.push("假日未公告");
       const span = restSpan(dep, ret);
       rows.push({ dep, ret, days: n, leave, rest: span.len, restStart: span.start, restEnd: span.end, tags });
