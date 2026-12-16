@@ -124,6 +124,29 @@ a.chip:hover { border-color: var(--accent); }
 footer { padding-top: 20px; padding-bottom: 36px; }
 footer p { margin: 4px 0; }
 
+/* ---------- 請假效益排行 ---------- */
+.top-box { margin: 20px 0 0; }
+.top-box > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; list-style: none; }
+.top-box > summary::-webkit-details-marker { display: none; }
+.top-box > summary::before { content: "▾"; color: var(--muted); }
+.top-box:not([open]) > summary::before { content: "▸"; }
+.top-title { font-weight: 700; font-size: 17px; }
+.top-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.top-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+}
+.top-head { display: flex; align-items: baseline; gap: 8px; }
+.rank { font-weight: 700; color: var(--muted); font-size: 13px; }
+.top-main { font-size: 15px; flex: 1; }
+.top-main b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ratio { font-weight: 700; color: var(--good); font-variant-numeric: tabular-nums; }
+.top-dates { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.top-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.top-links { margin-top: 4px; }
+.top-note { margin: 8px 0 0; }
+.top-list > .empty { grid-column: 1 / -1; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+
 /* ---------- 平板 ---------- */
 @media (max-width: 900px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
