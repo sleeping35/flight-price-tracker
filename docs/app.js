@@ -4,6 +4,7 @@
 
 const DATA = "data/";
 const MAX_ROWS = 300;
+const TOP_N = 10;
 const WEEKDAY = "日一二三四五六";
 
 const state = {
@@ -72,11 +73,30 @@ function leaveDays(dep, ret, half) {
 }
 
 function restSpan(dep, ret) {
-  // 連休天數：行程本身，加上緊接在去程前、回程後的放假日
+  // 連休：行程本身，加上緊接在去程前、回程後的放假日。回傳連休的第一天、最後一天與天數
   let start = dep, end = ret;
   while (isOff(addDays(start, -1))) start = addDays(start, -1);
   while (isOff(addDays(end, 1))) end = addDays(end, 1);
-  return Math.round((parseISO(end) - parseISO(start)) / 86400000) + 1;
+  return { start, end, len: Math.round((parseISO(end) - parseISO(start)) / 86400000) + 1 };
+}
+
+// 請假效益：每請 1 天假換到幾天連休。不用請假時以 0.5 計，避免除以零
+const ratio = (r) => r.rest / Math.max(r.leave, 0.5);
+const fmtRatio = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+function topByRatio(rows, n) {
+  // 請假效益排行：只看要請假的組合（不用請假的另外提示）。
+  // 依效益由高到低挑，連休期間和已選的重疊就跳過，讓前 10 名分散在不同假期，不會被同一個連假的各種排法佔滿。
+  const sorted = rows
+    .filter((r) => r.leave > 0)
+    .sort((a, b) => ratio(b) - ratio(a) || b.rest - a.rest || a.leave - b.leave || b.days - a.days || a.dep.localeCompare(b.dep));
+  const picked = [];
+  for (const r of sorted) {
+    if (picked.some((p) => r.restStart <= p.restEnd && p.restStart <= r.restEnd)) continue;
+    picked.push(r);
+    if (picked.length === n) break;
+  }
+  return picked;
 }
 
 // ---------- Google Flights 連結 ----------
@@ -200,11 +220,11 @@ function compute(f) {
       const tags = [];
       if (brk) tags.push(brk.name);
       if (!hasYear(dep) || !hasYear(ret)) tags.push("假日未公告");
-      rows.push({ dep, ret, days: n, leave, rest: restSpan(dep, ret), tags });
+      const span = restSpan(dep, ret);
+      rows.push({ dep, ret, days: n, leave, rest: span.len, restStart: span.start, restEnd: span.end, tags });
     }
   }
   const sort = f.type === "ow" ? "dep" : f.sort;
-  const ratio = (r) => r.rest / Math.max(r.leave, 0.5); // 不用請假時以 0.5 計，避免除以零
   const cmp = {
     dep: (a, b) => a.dep.localeCompare(b.dep) || a.days - b.days,
     leave: (a, b) => a.leave - b.leave || b.rest - a.rest || a.dep.localeCompare(b.dep),
@@ -221,6 +241,76 @@ function td(label, content, cls) {
   if (cls) c.className = cls;
   if (content instanceof Node) c.appendChild(content); else c.textContent = content ?? "";
   return c;
+}
+
+function flightLinks(f, targets, r) {
+  const links = document.createElement("span");
+  for (const t of targets) {
+    const a = document.createElement("a");
+    a.className = "chip";
+    a.href = googleFlightsUrl(f.origin, t.query, r.dep, r.ret, f.direct);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = t.code;
+    links.appendChild(a);
+  }
+  return links;
+}
+
+function div(cls, text) {
+  const d = document.createElement("div");
+  d.className = cls;
+  if (text !== undefined) d.textContent = text;
+  return d;
+}
+
+function renderTop(f, rows, targets) {
+  // 請假效益排行：只在「來回」顯示；不受下方「排序」選單影響
+  const box = document.getElementById("top");
+  box.hidden = f.type !== "rt";
+  if (box.hidden) return;
+  const top = topByRatio(rows, TOP_N);
+  const free = rows.filter((r) => r.leave === 0).length;
+  const list = document.getElementById("top-list");
+  const note = document.getElementById("top-note");
+  note.textContent = free
+    ? `另有 ${free.toLocaleString()} 組不用請假就能出發，可在下方列表選「請假天數少到多」排序查看。`
+    : "";
+  note.hidden = !free;
+
+  const frag = document.createDocumentFragment();
+  top.forEach((r, i) => {
+    const card = div("top-card");
+    const head = div("top-head");
+    head.appendChild(div("rank", `#${i + 1}`));
+    const big = div("top-main");
+    big.append("請 ");
+    const b1 = document.createElement("b"); b1.textContent = r.leave; big.appendChild(b1);
+    big.append(" 天 → 連休 ");
+    const b2 = document.createElement("b"); b2.textContent = r.rest; big.appendChild(b2);
+    big.append(" 天");
+    head.appendChild(big);
+    const x = div("ratio", `×${fmtRatio(ratio(r))}`);
+    x.title = `每請 1 天假換 ${fmtRatio(ratio(r))} 天連休`;
+    head.appendChild(x);
+    card.appendChild(head);
+    card.appendChild(div("top-dates", `${fmtDate(r.dep)} → ${fmtDate(r.ret)}・${r.days} 天`));
+    const rest = r.restStart === r.dep && r.restEnd === r.ret ? "" : `連休 ${fmtDate(r.restStart)} ～ ${fmtDate(r.restEnd)}`;
+    if (rest || r.tags.length) {
+      const sub = div("top-sub muted small");
+      if (rest) sub.append(rest);
+      for (const t of r.tags) { const s = document.createElement("span"); s.className = "tag"; s.textContent = t; sub.appendChild(s); }
+      card.appendChild(sub);
+    }
+    const links = flightLinks(f, targets, r);
+    links.className = "top-links";
+    card.appendChild(links);
+    frag.appendChild(card);
+  });
+  if (!top.length) {
+    frag.appendChild(div("empty", "目前條件下沒有需要請假的組合。可以調高「最多請假」或放寬旅遊天數。"));
+  }
+  list.replaceChildren(frag);
 }
 
 function toggleTypeFields() {
@@ -244,6 +334,7 @@ function render() {
     rows.length > MAX_ROWS ? `找到 ${rows.length.toLocaleString()} 組日期，顯示前 ${MAX_ROWS} 組` : `找到 ${rows.length.toLocaleString()} 組日期`;
 
   const targets = (state.destOptions[f.dest] || { targets: [] }).targets;
+  renderTop(f, rows, targets);
   const tbody = document.querySelector("#results tbody");
   const frag = document.createDocumentFragment();
   for (const r of rows.slice(0, MAX_ROWS)) {
@@ -256,17 +347,7 @@ function render() {
     const tagCell = td("假日", "", "tags");
     for (const t of r.tags) { const s = document.createElement("span"); s.className = "tag"; s.textContent = t; tagCell.appendChild(s); }
     tr.appendChild(tagCell);
-    const links = document.createElement("span");
-    for (const t of targets) {
-      const a = document.createElement("a");
-      a.className = "chip";
-      a.href = googleFlightsUrl(f.origin, t.query, r.dep, r.ret, f.direct);
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.textContent = t.code;
-      links.appendChild(a);
-    }
-    tr.appendChild(td("查價", links, "links"));
+    tr.appendChild(td("查價", flightLinks(f, targets, r), "links"));
     frag.appendChild(tr);
   }
   if (!rows.length) {
