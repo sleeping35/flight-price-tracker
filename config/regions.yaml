@@ -22,7 +22,7 @@ japan:
       airports: [CTS, HKD]
     japan-kyushu:
       name: 九州
-      airports: [FUK, KMJ, KOJ]
+      airports: [FUK, KKJ, KMJ, KOJ]
 
 korea:
   name: 韓國
