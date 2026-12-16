@@ -218,7 +218,9 @@ function compute(f) {
   const rows = [];
   for (let dep = start; dep <= end; dep = addDays(dep, 1)) {
     if (f.type === "ow") {
-      rows.push({ dep, ret: null, days: null, leave: null, rest: null, tags: hasYear(dep) ? [] : ["假日未公告"] });
+      const tags = holidayNames(dep, dep, null);
+      if (!hasYear(dep)) tags.push("假日未公告");
+      rows.push({ dep, ret: null, days: null, leave: null, rest: null, tags });
       continue;
     }
     for (let n = Math.min(f.dmin, f.dmax); n <= Math.max(f.dmin, f.dmax); n++) {
