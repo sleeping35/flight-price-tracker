@@ -23,6 +23,9 @@ japan:
     japan-kyushu:
       name: 九州
       airports: [FUK, KKJ, KMJ, KOJ]
+    japan-okinawa:
+      name: 沖繩
+      airports: [OKA, ISG, SHI]
 
 korea:
   name: 韓國

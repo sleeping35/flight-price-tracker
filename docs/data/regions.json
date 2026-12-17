@@ -38,6 +38,15 @@
       "KMJ",
       "KOJ"
      ]
+    },
+    {
+     "key": "japan-okinawa",
+     "name": "沖繩",
+     "airports": [
+      "OKA",
+      "ISG",
+      "SHI"
+     ]
     }
    ]
   },
